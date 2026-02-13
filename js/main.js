@@ -1,5 +1,6 @@
 /* ============================================
-   Kancelaria Radców Prawnych - Main JavaScript
+   GHKS Adwokacka Grupa Prawna — Main JavaScript
+   Modern: IntersectionObserver, easing, stagger
    ============================================ */
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -13,8 +14,6 @@ document.addEventListener('DOMContentLoaded', function () {
       this.classList.toggle('active');
       navMenu.classList.toggle('active');
     });
-
-    // Close menu on link click
     navMenu.querySelectorAll('a').forEach(function (link) {
       link.addEventListener('click', function () {
         if (window.innerWidth <= 768) {
@@ -26,8 +25,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ---------- Mobile Dropdown Toggle ----------
-  const dropdowns = document.querySelectorAll('.dropdown');
-  dropdowns.forEach(function (dropdown) {
+  document.querySelectorAll('.dropdown').forEach(function (dropdown) {
     const toggle = dropdown.querySelector(':scope > a');
     if (toggle) {
       toggle.addEventListener('click', function (e) {
@@ -42,13 +40,16 @@ document.addEventListener('DOMContentLoaded', function () {
   // ---------- Header Scroll Effect ----------
   const header = document.querySelector('.header');
   if (header) {
+    let lastScroll = 0;
     window.addEventListener('scroll', function () {
-      if (window.scrollY > 50) {
+      const y = window.scrollY;
+      if (y > 50) {
         header.classList.add('scrolled');
       } else {
         header.classList.remove('scrolled');
       }
-    });
+      lastScroll = y;
+    }, { passive: true });
   }
 
   // ---------- Scroll to Top Button ----------
@@ -60,45 +61,44 @@ document.addEventListener('DOMContentLoaded', function () {
       } else {
         scrollTopBtn.classList.remove('visible');
       }
-    });
-
+    }, { passive: true });
     scrollTopBtn.addEventListener('click', function () {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
 
-  // ---------- Scroll Animations ----------
-  const animatedElements = document.querySelectorAll('.fade-in, .fade-in-left, .fade-in-right');
+  // ---------- Intersection Observer Animations ----------
+  const observerOptions = {
+    threshold: 0.15,
+    rootMargin: '0px 0px -50px 0px'
+  };
 
-  function checkVisibility() {
-    animatedElements.forEach(function (el) {
-      const rect = el.getBoundingClientRect();
-      const windowHeight = window.innerHeight || document.documentElement.clientHeight;
-      if (rect.top <= windowHeight * 0.85) {
-        el.classList.add('visible');
+  const animObserver = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        animObserver.unobserve(entry.target);
       }
     });
-  }
+  }, observerOptions);
 
-  window.addEventListener('scroll', checkVisibility);
-  window.addEventListener('load', checkVisibility);
-  checkVisibility();
+  document.querySelectorAll('.fade-in, .fade-in-left, .fade-in-right').forEach(function (el) {
+    animObserver.observe(el);
+  });
 
   // ---------- Accordion ----------
-  const accordionHeaders = document.querySelectorAll('.accordion-header');
-  accordionHeaders.forEach(function (header) {
+  document.querySelectorAll('.accordion-header').forEach(function (header) {
     header.addEventListener('click', function () {
       const item = this.parentElement;
       const body = item.querySelector('.accordion-body');
       const isActive = item.classList.contains('active');
 
-      // Close all
       document.querySelectorAll('.accordion-item').forEach(function (ai) {
         ai.classList.remove('active');
-        ai.querySelector('.accordion-body').style.maxHeight = null;
+        const b = ai.querySelector('.accordion-body');
+        if (b) b.style.maxHeight = null;
       });
 
-      // Open clicked if it wasn't active
       if (!isActive) {
         item.classList.add('active');
         body.style.maxHeight = body.scrollHeight + 'px';
@@ -116,7 +116,6 @@ document.addEventListener('DOMContentLoaded', function () {
         cookieBanner.classList.add('visible');
       }, 1500);
     }
-
     cookieAccept.addEventListener('click', function () {
       localStorage.setItem('cookiesAccepted', 'true');
       cookieBanner.classList.remove('visible');
@@ -128,7 +127,6 @@ document.addEventListener('DOMContentLoaded', function () {
   if (contactForm) {
     contactForm.addEventListener('submit', function (e) {
       e.preventDefault();
-      // Simple form validation feedback
       const inputs = contactForm.querySelectorAll('input, textarea, select');
       let valid = true;
 
@@ -145,7 +143,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const btn = contactForm.querySelector('button[type="submit"]');
         const originalText = btn.textContent;
         btn.textContent = 'Wysłano!';
-        btn.style.background = '#38a169';
+        btn.style.background = 'linear-gradient(135deg, #38a169, #2f855a)';
         btn.style.borderColor = '#38a169';
         btn.disabled = true;
 
@@ -160,7 +158,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  // ---------- Smooth scroll for anchor links ----------
+  // ---------- Smooth Scroll for Anchors ----------
   document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
     anchor.addEventListener('click', function (e) {
       const targetId = this.getAttribute('href');
@@ -174,35 +172,56 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
-  // ---------- Counter Animation ----------
-  function animateCounters() {
-    const counters = document.querySelectorAll('.stat-number');
-    counters.forEach(function (counter) {
-      const target = parseInt(counter.getAttribute('data-count'));
-      if (!target || counter.dataset.animated) return;
-
-      const rect = counter.getBoundingClientRect();
-      if (rect.top > window.innerHeight) return;
-
-      counter.dataset.animated = 'true';
-      let current = 0;
-      const increment = target / 60;
-      const suffix = counter.getAttribute('data-suffix') || '';
-
-      function updateCounter() {
-        current += increment;
-        if (current < target) {
-          counter.innerHTML = Math.ceil(current) + '<span>' + suffix + '</span>';
-          requestAnimationFrame(updateCounter);
-        } else {
-          counter.innerHTML = target + '<span>' + suffix + '</span>';
-        }
-      }
-      updateCounter();
-    });
+  // ---------- Counter Animation (with easing) ----------
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
   }
 
-  window.addEventListener('scroll', animateCounters);
-  animateCounters();
+  function animateCounter(counter) {
+    const target = parseInt(counter.getAttribute('data-count'));
+    const suffix = counter.getAttribute('data-suffix') || '';
+    if (!target) return;
+
+    const duration = 2000;
+    const start = performance.now();
+
+    function update(now) {
+      const elapsed = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = easeOutCubic(progress);
+      const current = Math.round(eased * target);
+
+      counter.innerHTML = current + '<span>' + suffix + '</span>';
+
+      if (progress < 1) {
+        requestAnimationFrame(update);
+      }
+    }
+    requestAnimationFrame(update);
+  }
+
+  const counterObserver = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        animateCounter(entry.target);
+        counterObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.5 });
+
+  document.querySelectorAll('.stat-number').forEach(function (counter) {
+    counterObserver.observe(counter);
+  });
+
+  // ---------- Parallax Hero (subtle) ----------
+  const hero = document.querySelector('.hero');
+  if (hero) {
+    window.addEventListener('scroll', function () {
+      const y = window.scrollY;
+      if (y < window.innerHeight) {
+        hero.style.backgroundPositionY = (y * 0.3) + 'px';
+      }
+    }, { passive: true });
+  }
 
 });
